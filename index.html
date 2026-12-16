@@ -1,0 +1,217 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Visor Actuaciones CPNU</title>
+  <style>
+    * { box-sizing: border-box; }
+    body {
+      font-family: "Segoe UI", Arial, sans-serif;
+      background: #f1f5f9;
+      color: #0f172a;
+      margin: 0;
+      padding: 20px;
+    }
+    .card {
+      max-width: 1000px;
+      margin: auto;
+      background: #fff;
+      padding: 24px;
+      border-radius: 10px;
+      box-shadow: 0 2px 10px rgba(0, 0, 0, 0.08);
+    }
+    .header {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      flex-wrap: wrap;
+      gap: 10px;
+      margin-bottom: 16px;
+    }
+    h2 {
+      color: #1e3a8a;
+      margin: 0;
+      font-size: 22px;
+    }
+    .btn-copiar {
+      background: #1e3a8a;
+      color: #fff;
+      border: none;
+      padding: 8px 14px;
+      border-radius: 6px;
+      cursor: pointer;
+      font-size: 13px;
+      font-weight: 600;
+    }
+    .btn-copiar:hover { background: #1e40af; }
+    .meta {
+      background: #f8fafc;
+      border: 1px solid #cbd5e1;
+      border-left: 4px solid #1e3a8a;
+      padding: 14px 16px;
+      border-radius: 6px;
+      margin-bottom: 16px;
+      font-size: 13.5px;
+      line-height: 1.6;
+    }
+    .buscador {
+      display: flex;
+      gap: 8px;
+      margin-bottom: 16px;
+    }
+    .buscador input {
+      flex: 1;
+      padding: 9px 12px;
+      border: 1px solid #cbd5e1;
+      border-radius: 6px;
+      font-size: 14px;
+      font-family: monospace;
+    }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      font-size: 13px;
+    }
+    th, td {
+      border: 1px solid #cbd5e1;
+      padding: 10px;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #1e3a8a;
+      color: #fff;
+    }
+    tr:nth-child(even) { background: #f8fafc; }
+    .tabla-scroll { overflow-x: auto; }
+    .error {
+      background: #fef2f2;
+      border: 1px solid #fecaca;
+      color: #991b1b;
+      padding: 14px;
+      border-radius: 6px;
+      font-size: 14px;
+    }
+    .loader {
+      color: #475569;
+      font-size: 14px;
+      padding: 12px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="card">
+    <div class="header">
+      <h2 id="titulo">Visor de Actuaciones CPNU</h2>
+      <button id="btnCopiar" class="btn-copiar" style="display:none;" onclick="copiarRadicado()">Copiar radicado</button>
+    </div>
+
+    <div class="buscador">
+      <input type="text" id="inputRad" placeholder="Buscar otro radicado de 23 dígitos...">
+      <button class="btn-copiar" onclick="irARadicado()">Consultar</button>
+    </div>
+
+    <div id="estado" class="loader">Cargando información...</div>
+    <div id="meta" class="meta" style="display:none;"></div>
+
+    <div class="tabla-scroll">
+      <table id="tablaWrap" style="display:none;">
+        <thead>
+          <tr>
+            <th style="width:105px;">Fecha Act.</th>
+            <th style="width:230px;">Actuación</th>
+            <th>Anotación</th>
+            <th style="width:105px;">Fecha Reg.</th>
+          </tr>
+        </thead>
+        <tbody id="tbody"></tbody>
+      </table>
+    </div>
+  </div>
+
+  <script>
+    const API_URL = "https://script.google.com/macros/s/AKfycbxCzvP7kH5-kd4FjTYT_749SJs9yDAnK-ArfJ_4kQmF0a8dgJI05rY4hIsWb5ILZFdx/exec";
+    const params = new URLSearchParams(window.location.search);
+    const rad = (params.get("rad") || "").replace(/\D/g, "");
+
+    function irARadicado() {
+      const nuevo = document.getElementById("inputRad").value.replace(/\D/g, "");
+      if (nuevo.length !== 23) {
+        alert("El radicado debe tener exactamente 23 dígitos.");
+        return;
+      }
+      window.location.search = "?rad=" + nuevo;
+    }
+
+    function copiarRadicado() {
+      navigator.clipboard.writeText(rad).then(() => {
+        const btn = document.getElementById("btnCopiar");
+        btn.innerText = "¡Copiado!";
+        setTimeout(() => btn.innerText = "Copiar radicado", 1500);
+      });
+    }
+
+    function escaparHtml(str) {
+      return String(str || "")
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
+        .replace(/"/g, "&quot;");
+    }
+
+    if (rad.length !== 23) {
+      document.getElementById("estado").className = "error";
+      document.getElementById("estado").innerText = "Ingresa un radicado de 23 dígitos en el buscador o agrégalo al link como ?rad=...";
+    } else {
+      document.getElementById("inputRad").value = rad;
+      document.getElementById("titulo").innerText = "Radicado " + rad;
+      document.getElementById("btnCopiar").style.display = "inline-block";
+      document.getElementById("estado").innerText = "Consultando información en la Rama Judicial...";
+
+      fetch(`${API_URL}?rad=${rad}`, { credentials: "omit", redirect: "follow" })
+        .then(r => r.json())
+        .then(data => {
+          if (data.error) {
+            document.getElementById("estado").className = "error";
+            document.getElementById("estado").innerText = data.error;
+            return;
+          }
+
+          document.getElementById("estado").style.display = "none";
+          const meta = document.getElementById("meta");
+          meta.style.display = "block";
+          meta.innerHTML = `
+            <strong>Despacho:</strong> ${escaparHtml(data.despacho)}<br>
+            <strong>ID Proceso:</strong> ${escaparHtml(data.idProceso)} &bull;
+            <strong>Radicación:</strong> ${escaparHtml(data.fechaProceso)} &bull;
+            <strong>Última actuación:</strong> ${escaparHtml(data.fechaUltimaActuacion)}<br>
+            <strong>Sujetos:</strong> ${escaparHtml(data.sujetos)}
+          `;
+
+          const tbody = document.getElementById("tbody");
+          tbody.innerHTML = "";
+          if (!data.actuaciones || data.actuaciones.length === 0) {
+            tbody.innerHTML = '<tr><td colspan="4">No se encontraron actuaciones registradas.</td></tr>';
+          } else {
+            data.actuaciones.forEach(a => {
+              const tr = document.createElement("tr");
+              tr.innerHTML = `
+                <td style="white-space:nowrap;">${escaparHtml(a.fechaActuacion)}</td>
+                <td><strong>${escaparHtml(a.actuacion)}</strong></td>
+                <td style="white-space:pre-wrap;">${escaparHtml(a.anotacion)}</td>
+                <td style="white-space:nowrap;">${escaparHtml(a.fechaRegistro)}</td>
+              `;
+              tbody.appendChild(tr);
+            });
+          }
+          document.getElementById("tablaWrap").style.display = "table";
+        })
+        .catch(() => {
+          document.getElementById("estado").className = "error";
+          document.getElementById("estado").innerText = "No se pudo conectar con el servicio de consulta. Verifica que la implementación de Apps Script esté en 'Cualquier usuario'.";
+        });
+    }
+  </script>
+</body>
+</html>
